@@ -1,0 +1,1340 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Lumine Adventure</title>
+  <style>
+    :root {
+      --gold: #f3d27a;
+      --cream: #f4efe6;
+      --glass: rgba(13, 19, 34, 0.80);
+      --border: rgba(243, 210, 122, 0.58);
+      --red: #e05252;
+    }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+    html, body {
+      margin: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #080c14; color: var(--cream);
+      font-family: system-ui, -apple-system, sans-serif;
+    }
+    .root { position: fixed; inset: 0; display: flex; flex-direction: column; }
+    @media (orientation: portrait) {
+      .root {
+        width: 100dvh; height: 100dvw;
+        transform: rotate(90deg);
+        transform-origin: top left;
+        left: 100dvw; top: 0;
+      }
+    }
+    .screen { display: none; width: 100%; height: 100%; position: relative; }
+    .screen.active { display: flex; }
+
+    .bg-silhouettes {
+      position: absolute; inset: 0; width: 100%; height: 100%;
+      pointer-events: none; z-index: 0;
+      opacity: 0.32;
+      image-rendering: pixelated;
+    }
+
+    .menu {
+      position: relative; width: 100%; height: 100%;
+      background:
+        radial-gradient(circle at 18% 22%, rgba(86,199,232,0.22), transparent 38%),
+        radial-gradient(circle at 78% 35%, rgba(243,210,122,0.32), transparent 48%),
+        repeating-linear-gradient(45deg, rgba(255,255,255,0.015) 0 2px, transparent 2px 14px),
+        linear-gradient(135deg, #0d1426 0%, #1d2e52 52%, #0b0f1b 100%);
+      padding: 20px 28px;
+      display: flex; justify-content: space-between; align-items: center; gap: 24px;
+      border: 2px solid rgba(243,210,122,0.25); overflow: hidden;
+    }
+    .menu > :not(.bg-silhouettes) { position: relative; z-index: 1; }
+    .eyebrow {
+      display: inline-block; font-size: 11px; letter-spacing: 2px; text-transform: uppercase;
+      color: var(--gold); background: rgba(243,210,122,0.14); border: 1px solid var(--border);
+      padding: 3px 10px; border-radius: 999px; margin-bottom: 8px;
+    }
+    .menu h1 { margin: 0; font-size: 32px; color: var(--gold); letter-spacing: 1.5px; text-shadow: 0 3px 18px rgba(243,210,122,0.32); }
+    .menu p { margin: 6px 0 12px; color: #dce5f7; font-size: 13px; }
+    .chips { display: flex; gap: 8px; flex-wrap: wrap; }
+    .chip {
+      background: var(--glass); border: 1px solid var(--border);
+      padding: 5px 12px; border-radius: 999px; font-size: 12px;
+    }
+    .menu-actions { display: flex; flex-direction: column; gap: 9px; min-width: 255px; }
+
+    .btn {
+      background: linear-gradient(180deg, rgba(24,35,62,0.92), rgba(12,18,32,0.95));
+      color: var(--cream); border: 1px solid var(--border); border-radius: 14px;
+      padding: 11px 16px; font-weight: 700; font-size: 13px; cursor: pointer; text-align: left;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.35);
+    }
+    .btn.gold { background: linear-gradient(90deg, #f7dc8a, #cfa03b); color: #19150c; border-color: #fff6cf; }
+    .btn.locked { opacity: .52; border-style: dashed; }
+
+    .overlay {
+      position: relative; width: 100%; height: 100%; padding: 16px 24px;
+      background:
+        radial-gradient(circle at 50% 0%, rgba(243,210,122,0.14), transparent 48%),
+        linear-gradient(180deg, #0e1526, #080c15);
+      display: flex; flex-direction: column; gap: 12px; overflow-y: auto; overflow-x: hidden;
+    }
+    .overlay > :not(.bg-silhouettes) { position: relative; z-index: 1; }
+    .head {
+      display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap;
+      padding-bottom: 8px; border-bottom: 1px solid rgba(243,210,122,0.24);
+    }
+    .mode-card {
+      position: relative; overflow: hidden; padding: 16px; border-radius: 16px;
+      border: 1px solid var(--border); text-align: left; cursor: pointer; color: var(--cream);
+      background: linear-gradient(155deg, rgba(35,54,96,0.80), rgba(11,16,29,0.95));
+      box-shadow: inset 0 1px 0 rgba(255,255,255,0.08);
+    }
+    .mode-card.adv { border-top: 4px solid #56c7e8; }
+    .mode-card.boss { border-top: 4px solid #e05252; }
+    .mode-card.wolf { border-top: 4px solid #f3d27a; }
+    .badge {
+      display: inline-block; font-size: 10px; font-weight: 800; padding: 2px 8px;
+      border-radius: 999px; background: rgba(243,210,122,0.18); color: var(--gold); margin-bottom: 6px;
+    }
+    .grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+    .grid2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 12px; }
+    .grid5 { display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; }
+    .sk {
+      background: var(--glass); border: 1px solid rgba(255,255,255,.15);
+      border-radius: 10px; padding: 8px; font-size: 11px; cursor: pointer;
+    }
+    .sk.eq { border-color: var(--gold); }
+    .sk.lock { opacity: .42; cursor: default; }
+
+    #canvas { width: 100%; height: 100%; display: block; background: #0b1120; }
+    .hud {
+      position: absolute; top: 10px; left: 14px; right: 14px;
+      display: flex; justify-content: space-between; align-items: center; pointer-events: none;
+    }
+    .hpbox {
+      background: var(--glass); border: 1px solid var(--border);
+      border-radius: 999px; padding: 5px 12px; font-size: 12px; min-width: 185px;
+    }
+    .hpbar { height: 7px; border-radius: 999px; background: rgba(255,255,255,.2); overflow: hidden; margin-top: 3px; }
+    .hpfill { height: 100%; width: 100%; background: linear-gradient(90deg, #74df7e, #d8f36f); }
+    .shfill { height: 4px; width: 0%; background: #38bdf8; margin-top: 2px; border-radius: 999px; }
+    .hud-r { display: flex; gap: 6px; pointer-events: auto; align-items: center; }
+    .mini {
+      background: var(--glass); border: 1px solid var(--border); color: var(--cream);
+      border-radius: 999px; padding: 5px 11px; font-size: 11px; font-weight: 700; cursor: pointer;
+    }
+    .banner {
+      position: absolute; top: 54px; left: 50%; transform: translateX(-50%);
+      background: var(--glass); border: 1px solid var(--border);
+      padding: 5px 14px; border-radius: 999px; font-size: 12px; pointer-events: none; white-space: nowrap;
+    }
+
+    .analog {
+      position: absolute; left: 22px; bottom: 20px;
+      width: 124px; height: 124px; border-radius: 50%;
+      background: rgba(255,255,255,.08); border: 1.5px solid var(--border); touch-action: none;
+    }
+    .knob {
+      position: absolute; left: 50%; top: 50%; width: 50px; height: 50px; margin: -25px 0 0 -25px;
+      border-radius: 50%; background: radial-gradient(circle, #fff5c8, var(--gold)); pointer-events: none;
+    }
+    .actions { position: absolute; right: 18px; bottom: 20px; display: flex; align-items: flex-end; gap: 9px; }
+    .padbtn {
+      width: 62px; height: 62px; border-radius: 50%;
+      border: 2px solid var(--border); background: var(--glass);
+      color: var(--cream); font-weight: 800; font-size: 11px; cursor: pointer;
+    }
+    .padbtn.atk { background: linear-gradient(135deg, #56c7e8, #2b7ea1); border-color: #b7ecff; color: #09131c; }
+    .padbtn.dodge { background: linear-gradient(135deg, #7be0a6, #2d8a5a); border-color: #c8ffe0; color: #081b12; }
+    .padbtn.burst { width: 76px; height: 76px; background: radial-gradient(circle, #ff7b7b, var(--red)); }
+    .padbtn.gas { width: 84px; height: 84px; background: linear-gradient(135deg, #f3d27a, #c7932b); color: #19150c; }
+
+    .end-modal {
+      position: absolute; inset: 0; display: none;
+      align-items: center; justify-content: center;
+      background: rgba(5, 8, 16, 0.84); z-index: 50;
+    }
+    .end-modal.show { display: flex; }
+    .end-box {
+      background: #141c30; border: 2px solid var(--gold);
+      border-radius: 18px; padding: 20px 26px; text-align: center;
+      min-width: 280px; box-shadow: 0 10px 30px rgba(0,0,0,0.65);
+    }
+    .end-box h2 { margin: 0 0 6px; color: var(--gold); font-size: 24px; }
+    .end-box p { margin: 0 0 14px; font-size: 13px; color: #dbe4f7; }
+    .end-btns { display: flex; gap: 10px; justify-content: center; }
+
+    .slot-machine {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px;
+      background: #0d1322; border: 2px solid var(--border); border-radius: 14px; padding: 12px;
+    }
+    .reel {
+      height: 68px; border-radius: 10px;
+      background: linear-gradient(180deg, #1b2540, #0c1220, #1b2540);
+      border: 1.5px solid var(--gold); display: flex; align-items: center; justify-content: center;
+      font-weight: 800; font-size: 14px; color: var(--gold); text-align: center; padding: 4px;
+    }
+    .reel.spin { animation: reelShake 0.14s infinite linear; color: #fff; }
+    @keyframes reelShake {
+      0% { transform: translateY(-4px); opacity: .75; }
+      50% { transform: translateY(4px); opacity: 1; }
+      100% { transform: translateY(-4px); opacity: .75; }
+    }
+    .r5 { color: #ffca28; font-weight: 800; }
+    .r4 { color: #d8a5ff; font-weight: 700; }
+    .r3 { color: #9fb0c8; }
+  </style>
+</head>
+<body>
+  <div class="root">
+    <section class="screen active" id="sMenu">
+      <div class="menu">
+        <canvas class="bg-silhouettes" data-bg="menu"></canvas>
+        <div>
+          <div class="eyebrow">Teyvat Chibi Edition</div>
+          <h1>LUMINE ADVENTURE</h1>
+          <p>MC: Lumine • 3 Mode • 20 Burst Unik • Gacha</p>
+          <div class="chips">
+            <div class="chip">Point: <b id="mPt">0</b></div>
+            <div class="chip">Streak: <b id="mSt">0</b>/5</div>
+            <div class="chip">Skill: <b id="mSk">-</b></div>
+          </div>
+          <p id="mMsg" style="color:var(--gold);margin-top:12px;">Siap main — pilih mode atau gacha skill.</p>
+        </div>
+        <div class="menu-actions">
+          <button class="btn gold" onclick="go('sModes')">▶ Mulai (Pilih 3 Mode)</button>
+          <button class="btn" onclick="go('sGacha')">✦ Gacha Skill (160 / 10x -10%)</button>
+          <button class="btn" onclick="openSkills()">⚔ 20 Skill Karakter</button>
+          <button class="btn" onclick="resetSave()">↺ Reset Save</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="sModes">
+      <div class="overlay">
+        <canvas class="bg-silhouettes" data-bg="modes"></canvas>
+        <div class="head"><h2 style="margin:0;color:var(--gold);">Pilih Mode Permainan</h2><button class="mini" onclick="go('sMenu')">← Menu</button></div>
+        <div class="grid3">
+          <button class="mode-card adv" onclick="go('sAdv')">
+            <div class="badge">HARDCORE PLATFORMER</div>
+            <div style="font-size:17px;font-weight:800;">1. Adventure</div>
+            <small style="color:#cfe0ff;">Jurang, spike, tembok, musuh ber-HP bar.</small>
+          </button>
+          <button class="mode-card boss" onclick="openBoss()">
+            <div class="badge">TELEPORT & RADIAL</div>
+            <div style="font-size:17px;font-weight:800;">2. Boss Fight</div>
+            <small style="color:#ffd4d4;">Raiden, Childe, & siluet Jack-Owie.</small>
+          </button>
+          <button class="mode-card wolf" onclick="startAndrius()">
+            <div class="badge">SHOOTER RUN</div>
+            <div style="font-size:17px;font-weight:800;">3. Andrius Hunt</div>
+            <small style="color:#fff0c2;">Tanpa jurang — GAS & TEMBAK monster!</small>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="sAdv">
+      <div class="overlay">
+        <canvas class="bg-silhouettes" data-bg="adv"></canvas>
+        <div class="head"><h2 style="margin:0;color:var(--gold);">Adventure Stage</h2><button class="mini" onclick="go('sModes')">← Mode</button></div>
+        <div class="grid2">
+          <button class="mode-card adv" onclick="startAdv(0)"><div class="badge">REGION 1</div><b>Mondstadt</b><br><small>Angin & jurang awal</small></button>
+          <button class="mode-card wolf" onclick="startAdv(1)"><div class="badge">REGION 2</div><b>Liyue</b><br><small>Tebing batu & archer</small></button>
+          <button class="mode-card boss" onclick="startAdv(2)"><div class="badge">REGION 3</div><b>Inazuma</b><br><small>Petir & ruin guard</small></button>
+          <button class="mode-card adv" onclick="startAdv(3)"><div class="badge">REGION 4</div><b>Sumeru</b><br><small>Hutan & rush keras</small></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="sBoss">
+      <div class="overlay">
+        <canvas class="bg-silhouettes" data-bg="boss"></canvas>
+        <div class="head"><h2 style="margin:0;color:var(--gold);">Boss Fight</h2><button class="mini" onclick="go('sModes')">← Mode</button></div>
+        <div class="grid3">
+          <button class="mode-card boss" onclick="startBoss('raiden')"><div class="badge">ELECTRO</div><b>Raiden Shogun</b><br><small>Reward 220 pt</small></button>
+          <button class="mode-card adv" onclick="startBoss('childe')"><div class="badge">HYDRO</div><b>Childe</b><br><small>Reward 200 pt</small></button>
+          <button class="mode-card wolf locked" id="jackBtn" onclick="startBoss('jackowie')"><div class="badge">SECRET</div><b id="jackTitle">??? (Siluet)</b><br><small id="jackSub">0/5 Streak</small></button>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="sPlay">
+      <canvas id="canvas"></canvas>
+      <div class="hud">
+        <div class="hpbox">
+          <div style="display:flex;justify-content:space-between;"><span>Lumine HP</span><span id="hHp">100</span></div>
+          <div class="hpbar"><div class="hpfill" id="hFill"></div></div>
+          <div class="shfill" id="hShield"></div>
+        </div>
+        <div class="hud-r">
+          <div class="chip">Pt: <b id="hPt">0</b></div>
+          <div class="chip">Streak: <b id="hSt">0</b>/5</div>
+          <button class="mini" onclick="exitPlay('sModes')">Mode</button>
+          <button class="mini" onclick="exitPlay('sMenu')">Menu</button>
+        </div>
+      </div>
+      <div class="banner" id="hBanner">Siap</div>
+
+      <div class="analog" id="analog"><div class="knob" id="knob"></div></div>
+      <div class="actions" id="actNormal">
+        <button class="padbtn dodge" id="btnDodge">DODGE</button>
+        <button class="padbtn atk" id="btnAtk">ATK</button>
+        <button class="padbtn" id="btnJump">JUMP</button>
+        <button class="padbtn burst" id="btnBurst">BURST</button>
+      </div>
+      <div class="actions" id="actAndrius" style="display:none;">
+        <button class="padbtn" id="btnBrake">REM</button>
+        <button class="padbtn atk" id="btnWolfShoot">TEMBAK</button>
+        <button class="padbtn gas" id="btnGas">GAS</button>
+      </div>
+
+      <div class="end-modal" id="endModal">
+        <div class="end-box">
+          <h2 id="endTitle">GAME OVER</h2>
+          <p id="endDesc">Coba lagi!</p>
+          <div class="end-btns">
+            <button class="btn gold" onclick="restartCurrent()">↻ Restart</button>
+            <button class="btn" onclick="closeEndToMenu()">⌂ Back to Menu</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="screen" id="sGacha">
+      <div class="overlay">
+        <canvas class="bg-silhouettes" data-bg="gacha"></canvas>
+        <div class="head">
+          <h2 style="margin:0;color:var(--gold);">Gacha Skill "Kikir"</h2>
+          <div class="chip">Point Dimiliki: <b id="gPt">0</b></div>
+          <button class="mini" onclick="go('sMenu')">← Menu</button>
+        </div>
+        <div class="grid2">
+          <button class="btn gold" onclick="runGacha(1)">Pull 1x (160 pt)</button>
+          <button class="btn gold" onclick="runGacha(10)">Pull 10x (1440 pt • -10%)</button>
+        </div>
+        <div class="slot-machine">
+          <div class="reel" id="reel0">★</div>
+          <div class="reel" id="reel1">★</div>
+          <div class="reel" id="reel2">★</div>
+        </div>
+        <div class="chip" id="gOut" style="border-radius:12px;padding:12px;">Belum ada pull.</div>
+      </div>
+    </section>
+
+    <section class="screen" id="sSkills">
+      <div class="overlay">
+        <canvas class="bg-silhouettes" data-bg="skills"></canvas>
+        <div class="head"><h2 style="margin:0;color:var(--gold);">20 Skill Karakter</h2><button class="mini" onclick="go('sMenu')">← Menu</button></div>
+        <div class="grid5" id="skGrid"></div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const SAVE_KEY = "lumine_adv_chibi_v7";
+    // 20 Burst sesuai daftar B5 (1-6) & B4 (7-20)
+    const SKILLS = [
+      { id:"venti", name:"Venti", r:5, skill:"Anemo Orb", color:"#52d1a0", dmg:48, cd:8000, kind:"wind_orb" },
+      { id:"zhongli", name:"Zhongli", r:5, skill:"Meteor AoE", color:"#e8b94d", dmg:92, cd:12000, kind:"meteor" },
+      { id:"diluc", name:"Diluc", r:5, skill:"Phoenix Dawn", color:"#ff5c33", dmg:86, cd:9000, kind:"bird" },
+      { id:"raiden", name:"Raiden", r:5, skill:"3x Flash Slash", color:"#a45de8", dmg:36, cd:10500, kind:"triple_slash" },
+      { id:"nahida", name:"Nahida", r:5, skill:"Heal+SPD+Stun", color:"#79cc3b", dmg:45, cd:10000, kind:"heal_spd_stun" },
+      { id:"furina", name:"Furina", r:5, skill:"Summon 10s", color:"#3d9eff", dmg:24, cd:12000, kind:"summon_10s" },
+      { id:"bennett", name:"Bennett", r:4, skill:"Buff All", color:"#ff6e42", dmg:30, cd:7500, kind:"buff_all" },
+      { id:"xingqiu", name:"Xingqiu", r:4, skill:"Extra Dmg", color:"#4da6ff", dmg:44, cd:7500, kind:"extra_dmg" },
+      { id:"xiangling", name:"Xiangling", r:4, skill:"Orbit Orbs", color:"#ff471a", dmg:20, cd:8500, kind:"orbit" },
+      { id:"fischl", name:"Fischl", r:4, skill:"Oz 10s", color:"#b366ff", dmg:20, cd:8500, kind:"summon_10s" },
+      { id:"sucrose", name:"Sucrose", r:4, skill:"CC Pull", color:"#66e0b3", dmg:28, cd:7000, kind:"cc_pull" },
+      { id:"chongyun", name:"Chongyun", r:4, skill:"Slow AoE", color:"#80d4ff", dmg:52, cd:8000, kind:"slow_aoe" },
+      { id:"razor", name:"Razor", r:4, skill:"SPD+ATK Buff", color:"#9966cc", dmg:35, cd:8000, kind:"spd_atk" },
+      { id:"barbara", name:"Barbara", r:4, skill:"Heal 10s", color:"#66c2ff", dmg:0, cd:10000, kind:"heal_10s" },
+      { id:"kaeya", name:"Kaeya", r:4, skill:"Slow Ring", color:"#73d9ff", dmg:34, cd:7500, kind:"slow_ring" },
+      { id:"lisa", name:"Lisa", r:4, skill:"AoE 10s", color:"#b380ff", dmg:16, cd:10000, kind:"dot_10s" },
+      { id:"amber", name:"Amber", r:4, skill:"Fire AoE 10s", color:"#ff704d", dmg:16, cd:10000, kind:"dot_10s" },
+      { id:"noelle", name:"Noelle", r:4, skill:"Shield 2x HP", color:"#ffd966", dmg:32, cd:10000, kind:"shield_2x" },
+      { id:"beidou", name:"Beidou", r:4, skill:"Shield 1x HP", color:"#8c52ff", dmg:38, cd:9000, kind:"shield_1x" },
+      { id:"ningguang", name:"Ningguang", r:4, skill:"Jade Wall", color:"#f2c94c", dmg:42, cd:8500, kind:"wall" }
+    ];
+    const BOSSES = {
+      raiden: { id:"raiden", name:"Raiden Shogun", hp:440, reward:220, accent:"#d6a4ff", interval:1350 },
+      childe: { id:"childe", name:"Childe", hp:400, reward:200, accent:"#73c2fb", interval:1280 },
+      jackowie: { id:"jackowie", name:"Jack-Owie", hp:700, reward:800, accent:"#d4af37", interval:1080 }
+    };
+    const STAGES = [
+      { name:"Mondstadt", sky1:"#3d8be0", sky2:"#9ad0ff", hill:"#5aa86e", ground:"#3b873e", wall:"#6b7d8c", len:3400 },
+      { name:"Liyue", sky1:"#9e572b", sky2:"#f0b869", hill:"#8f6b43", ground:"#6e4f2d", wall:"#523f2d", len:3800 },
+      { name:"Inazuma", sky1:"#2d1b4e", sky2:"#7a52ab", hill:"#48306e", ground:"#332152", wall:"#221738", len:4200 },
+      { name:"Sumeru", sky1:"#195e49", sky2:"#66c29b", hill:"#2d8563", ground:"#1c5740", wall:"#143d2d", len:4600 }
+    ];
+
+    const PAL = {
+      ".":null, "O":"#15101c", "Y":"#fae07a", "D":"#cf9220", "B":"#72c8f0",
+      "b":"#38a3d1", "W":"#f8f6f0", "g":"#d6dde8", "S":"#f6cfb5", "h":"#f59aa3",
+      "P":"#a855f7", "p":"#6b21a8", "G":"#facc15", "R":"#ef4444",
+      "C":"#e07a5f", "N":"#334e68", "n":"#1e293b", "K":"#1b1514", "M":"#94a3b8"
+    };
+    const SPRITES = {
+      lumine: [
+        ".....OOOOOOO....",
+        "....OYYYYBBBO...",
+        "...OYYYYBWWBBO..",
+        "..OYYYYYYBBYYO..",
+        "..OYYSSSSSYYYO..",
+        "..OYSOWOOOSYDO..",
+        "..OYShSSSShYDO..",
+        "..OYYSSSSSYYYO..",
+        ".OOBOWWWWWWWBO..",
+        "OOBOBWWGGGWWBOO.",
+        "O.b.OWWWWWWWWO..",
+        "....OWgWWWgWWO..",
+        "....OWW...WWWO..",
+        ".....OD...DO....",
+        ".....OO...OO...."
+      ],
+      raiden: [
+        ".....OOOOOOO....",
+        "....OPPPGGPPO...",
+        "...OPPPpGGPPPO..",
+        "..OPPPPPPPPPPO..",
+        "..OPPPSSSSPPPO..",
+        "..OPPSOWOOSPO...",
+        "..OPPPSSSSPPPO..",
+        "..OPPPGGGGPPPO..",
+        ".OOPPPPPPPPPPOO.",
+        ".OpPPPPGGPPPPpO.",
+        ".OpPPPPPPPPPPpO.",
+        "...OPPP..PPPO...",
+        "...OpPP..PPpO...",
+        "....OO....OO...."
+      ],
+      childe: [
+        ".....OOOOOOO....",
+        "....OCCRRRCCO...",
+        "...OCCRRRRCCPO..",
+        "..OCCCCCCCCCCO..",
+        "..OCCSSSSSSCCO..",
+        "..OCCSOWOOSCCO..",
+        "..OCCSSSSSSCCO..",
+        "..ONNNWWWWNNNO..",
+        ".OONNNBBBBNNNOO.",
+        ".OnNNNWWWWNNNnO.",
+        "...ONNN..NNNO...",
+        "...OnNN..NNnO...",
+        "....OO....OO...."
+      ],
+      jackowie: [
+        ".....OOOOOOO....",
+        "....OKKKGKKKO...",
+        "...OKKKGGGKKKO..",
+        "..OKKKKKKKKKKO..",
+        "..OKKKSSSSKKKO..",
+        "..OKKSOWOOSKKO..",
+        "..OKKKGGGGKKKO..",
+        "..OKKKKKKKKKKO..",
+        ".OOKKKGGGGKKKOO.",
+        ".OKKKKKKKKKKKKO.",
+        "...OKKK..KKKO...",
+        "...OGGK..KGGO...",
+        "....OO....OO...."
+      ],
+      slime: [
+        ".....OOOOOO.....",
+        "...ORRRRRRRRO...",
+        "..ORROORROORRO..",
+        "..ORRRRRRRRRRO..",
+        "..ORRhRRRRhRRO..",
+        "...OOOOOOOOOO..."
+      ],
+      archer: [
+        "....OOOOOO......",
+        "...ONNNNNNO.....",
+        "...OSSSSSSO.....",
+        "...OSOWOOSO.....",
+        "..ONNWWWWNNRO...",
+        "...ONnNNNnNO....",
+        "....OO..OO......"
+      ],
+      ruin: [
+        "..OOOOOOOOOO....",
+        ".OMMMGGGGMMMO...",
+        ".OMMMOOROMMMO...",
+        ".OMMMGGGGMMMO...",
+        ".OMMMMMMMMMMO...",
+        "..OMmMMMMmMO....",
+        "..OMM....MMO....",
+        "..OO......OO...."
+      ]
+    };
+
+    const canvas = document.getElementById("canvas");
+    const ctx = canvas.getContext("2d");
+
+    function drawSpriteTo(targetCtx, grid, x, y, px, flipX = false, silhouette = false, tint = "#f3d27a") {
+      const rows = grid.length, cols = grid[0].length;
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          const ch = grid[r][flipX ? cols - 1 - c : c];
+          if (ch === ".") continue;
+          targetCtx.fillStyle = silhouette ? tint : (PAL[ch] || "#fff");
+          targetCtx.fillRect(Math.round(x + c * px), Math.round(y + r * px), Math.ceil(px), Math.ceil(px));
+        }
+      }
+    }
+    function drawSprite(grid, x, y, px, flipX = false, silhouette = false) {
+      drawSpriteTo(ctx, grid, x, y, px, flipX, silhouette, "#050609");
+    }
+
+    const bgCanvases = Array.from(document.querySelectorAll(".bg-silhouettes"));
+    const bgItems = [
+      { key: "lumine", x: 0.12, y: 0.24, px: 9, spd: 0.0012, amp: 12, tint: "#f3d27a" },
+      { key: "raiden", x: 0.48, y: 0.16, px: 10, spd: 0.0010, amp: 14, tint: "#c084fc" },
+      { key: "childe", x: 0.74, y: 0.48, px: 9, spd: 0.0014, amp: 10, tint: "#7dd3fc" },
+      { key: "jackowie", x: 0.30, y: 0.62, px: 9, spd: 0.0011, amp: 10, tint: "#fde68a" },
+      { key: "ruin", x: 0.86, y: 0.14, px: 8, spd: 0.0009, amp: 8, tint: "#cbd5e1" }
+    ];
+    function renderBgSilhouettes(now) {
+      bgCanvases.forEach(c => {
+        const rect = c.getBoundingClientRect();
+        if (!rect.width || !rect.height) return;
+        if (c.width !== Math.floor(rect.width) || c.height !== Math.floor(rect.height)) {
+          c.width = Math.floor(rect.width); c.height = Math.floor(rect.height);
+        }
+        const bctx = c.getContext("2d");
+        bctx.clearRect(0, 0, c.width, c.height);
+        bgItems.forEach((it, i) => {
+          const ox = c.width * it.x + Math.cos(now * it.spd + i) * 16;
+          const oy = c.height * it.y + Math.sin(now * it.spd * 1.3 + i * 2) * it.amp;
+          drawSpriteTo(bctx, SPRITES[it.key], ox, oy, it.px, i % 2 === 1, true, it.tint);
+        });
+      });
+      if (mode === "idle") requestAnimationFrame(renderBgSilhouettes);
+    }
+    requestAnimationFrame(renderBgSilhouettes);
+
+    // Perbaikan posisi Lumine di punggung Andrius biar tidak ada celah kosong
+    function drawAndriusWolf(x, y, ang, now) {
+      ctx.save();
+      ctx.translate(x, y); ctx.rotate(ang);
+      const run = Math.sin(now * 0.024) * 9;
+      ctx.fillStyle = "#bae6fd"; ctx.strokeStyle = "#0f172a"; ctx.lineWidth = 2.5;
+      ctx.beginPath(); ctx.moveTo(-42, 0); ctx.lineTo(-82, -20 + run * 0.4); ctx.lineTo(-72, 14); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#e0f2fe";
+      ctx.fillRect(-34, 14, 14, 22 + run); ctx.fillRect(20, 14, 14, 22 - run);
+      ctx.fillStyle = "#f8fafc";
+      ctx.beginPath(); ctx.ellipse(0, 4, 48, 22, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#38bdf8";
+      ctx.beginPath(); ctx.moveTo(8, -18); ctx.lineTo(34, -30); ctx.lineTo(44, 4); ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#e0f2fe";
+      ctx.beginPath(); ctx.moveTo(32, -14); ctx.lineTo(80, -2); ctx.lineTo(70, 16); ctx.lineTo(30, 18); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(36, -14); ctx.lineTo(28, -38); ctx.lineTo(48, -16); ctx.closePath();
+      ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#facc15"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(38, -22); ctx.lineTo(16, -50); ctx.stroke();
+      ctx.fillStyle = "#0284c7"; ctx.fillRect(56, -4, 8, 5);
+      // Saddle/kain penghubung
+      ctx.fillStyle = "#72c8f0"; ctx.fillRect(-24, -14, 34, 10);
+      drawSprite(SPRITES.lumine, -24, -56, 3.2, false, false);
+      ctx.restore();
+    }
+
+    const DEF_SAVE = { points:320, streak:0, jackUnlocked:false, unlocked:["amber"], equipped:"amber" };
+    let save = loadSave();
+    function loadSave(){ try{ return {...DEF_SAVE, ...JSON.parse(localStorage.getItem(SAVE_KEY)||"{}")}; }catch{ return {...DEF_SAVE}; } }
+    function persist(){ localStorage.setItem(SAVE_KEY, JSON.stringify(save)); }
+    function jackOpen(){ return save.jackUnlocked || save.streak >= 5; }
+    function eqSkill(){ return SKILLS.find(s=>s.id===save.equipped) || SKILLS[0]; }
+
+    function pullGacha(n){
+      const cost = n === 10 ? 1440 : 160;
+      if (save.points < cost) return { ok:false, msg:`Butuh ${cost} point.` };
+      save.points -= cost;
+      const out = [];
+      for(let i=0;i<n;i++){
+        const r = Math.random()*100;
+        if (r < 0.6){
+          const pool = SKILLS.filter(s=>s.r===5);
+          const pick = pool[Math.floor(Math.random()*pool.length)];
+          const isNew = !save.unlocked.includes(pick.id);
+          if (isNew) save.unlocked.push(pick.id);
+          out.push({ r:5, label:`${pick.name} 5★`, isNew });
+        } else if (r < 5.6){
+          const pool = SKILLS.filter(s=>s.r===4);
+          const pick = pool[Math.floor(Math.random()*pool.length)];
+          const isNew = !save.unlocked.includes(pick.id);
+          if (isNew) save.unlocked.push(pick.id);
+          out.push({ r:4, label:`${pick.name} 4★`, isNew });
+        } else {
+          out.push({ r:3, label:"Debu Bintang 3★", isNew:false });
+        }
+      }
+      persist();
+      return { ok:true, out };
+    }
+
+    let mode="idle", raf=null, last=0, stageIdx=0, boss=null, andrius=null;
+    let player=null, enemies=[], walls=[], pits=[], spikes=[], coins=[], projs=[];
+    let wolfShots=[], wolfMobs=[], nextWolfMobAt=0;
+    let camX=0, distRun=0;
+    let cdUntil=0, shieldHp=0, shieldMax=0, buffUntil=0, spdBuffUntil=0, extraDmgUntil=0, slashTimer=0;
+    let dodgeCdUntil=0, invulnUntil=0, dodgeTextTimer=0, slowMoUntil=0, tpFxTimer=0;
+    let burstWave=null, summonUntil=0, summonColor="#3d9eff", summonTick=0;
+    let healTickUntil=0, healTickTimer=0, dotZones=[], jadeWall=null, orbitUntil=0, orbitColor="#ff471a", orbitTick=0;
+    let lastModePlayed="adv", lastArgPlayed=0, isSpinning=false;
+    const ctrl = { left:false, right:false, jump:false, gas:false, brake:false };
+
+    function resizeCanvas(){
+      const r = canvas.getBoundingClientRect();
+      canvas.width = Math.max(560, Math.floor(r.width || 640));
+      canvas.height = Math.max(280, Math.floor(r.height || 320));
+    }
+
+    function go(id){
+      document.querySelectorAll(".screen").forEach(s=>s.classList.remove("active"));
+      document.getElementById(id).classList.add("active");
+      syncUI();
+      if (mode === "idle") requestAnimationFrame(renderBgSilhouettes);
+    }
+
+    function syncUI(hud=null){
+      const sk = eqSkill();
+      document.getElementById("mPt").textContent = save.points;
+      document.getElementById("mSt").textContent = save.streak;
+      document.getElementById("mSk").textContent = `${sk.name} ${sk.r}★`;
+      document.getElementById("gPt").textContent = save.points;
+      document.getElementById("hPt").textContent = save.points;
+      document.getElementById("hSt").textContent = save.streak;
+      document.getElementById("hShield").style.width = shieldMax > 0 ? `${Math.max(0, Math.min(100, (shieldHp/shieldMax)*100))}%` : "0%";
+      if (hud){
+        document.getElementById("hHp").textContent = hud.hp;
+        document.getElementById("hFill").style.width = `${Math.max(0,Math.min(100,hud.hp))}%`;
+        document.getElementById("hBanner").textContent = hud.banner;
+      }
+    }
+
+    function openBoss(){
+      const ok = jackOpen();
+      const b = document.getElementById("jackBtn");
+      b.classList.toggle("locked", !ok);
+      document.getElementById("jackTitle").textContent = ok ? "Jack-Owie (Kebaya Solo)" : "??? (Siluet)";
+      document.getElementById("jackSub").textContent = ok ? "Terbuka • 800 pt" : `${save.streak}/5 Streak`;
+      go("sBoss");
+    }
+
+    function resetSim(){
+      resizeCanvas();
+      enemies=[]; walls=[]; pits=[]; spikes=[]; coins=[]; projs=[];
+      wolfShots=[]; wolfMobs=[]; nextWolfMobAt=0;
+      camX=0; distRun=0;
+      cdUntil=0; shieldHp=0; shieldMax=0; buffUntil=0; spdBuffUntil=0; extraDmgUntil=0; slashTimer=0;
+      dodgeCdUntil=0; invulnUntil=0; dodgeTextTimer=0; slowMoUntil=0; tpFxTimer=0;
+      burstWave=null; summonUntil=0; healTickUntil=0; dotZones=[]; jadeWall=null; orbitUntil=0;
+      document.getElementById("endModal").classList.remove("show");
+    }
+
+    function enterPlay(isAndrius, banner){
+      document.getElementById("analog").style.display = isAndrius ? "none" : "block";
+      document.getElementById("actNormal").style.display = isAndrius ? "none" : "flex";
+      document.getElementById("actAndrius").style.display = isAndrius ? "flex" : "none";
+      document.getElementById("hBanner").textContent = banner;
+      go("sPlay");
+      requestAnimationFrame(resizeCanvas);
+    }
+
+    function startAdv(idx){
+      lastModePlayed="adv"; lastArgPlayed=idx;
+      resetSim(); mode="adv"; stageIdx=idx;
+      const st = STAGES[idx], gy = canvas.height - 50;
+      player = { x:80, y:gy-68, w:64, h:68, vx:0, vy:0, hp:100, grounded:false, face:false };
+      for(let x=560; x<st.len-400; x+=620){
+        pits.push({ x, w:88 });
+        walls.push({ x:x+190, y:gy-68, w:54, h:68, type:"wall" });
+        walls.push({ x:x+330, y:gy-136, w:135, h:22, type:"plat" });
+        spikes.push({ x:x+265, y:gy-18, w:42, h:18 });
+      }
+      const kinds = ["slime", "archer", "ruin"];
+      for(let x=420; x<st.len-280; x+=440){
+        const kind = kinds[(Math.floor(x/440) + idx) % kinds.length];
+        const maxHp = kind==="ruin" ? 120+idx*20 : (kind==="archer" ? 68+idx*12 : 52+idx*10);
+        enemies.push({ x, y:gy-48, w:56, h:48, hp:maxHp, maxHp, dir:-1, alive:true, kind, nextShot:performance.now()+1800, stunUntil:0, slowUntil:0 });
+        coins.push({ x:x-80, y:gy-175, taken:false });
+      }
+      enterPlay(false, `Adventure • ${st.name}`);
+      runLoop();
+    }
+
+    function startBoss(id){
+      if (id==="jackowie" && !jackOpen()){ document.getElementById("mMsg").textContent="Menang 5x bos beruntun dulu!"; return; }
+      lastModePlayed="boss"; lastArgPlayed=id;
+      resetSim(); mode="boss";
+      const cfg = BOSSES[id];
+      player = { x:95, y:canvas.height-126, w:64, h:68, vx:0, vy:0, hp:120, grounded:false, face:false };
+      boss = { ...cfg, x:canvas.width-175, y:canvas.height-154, w:76, h:102, nextAt:performance.now()+cfg.interval, stunUntil:0, slowUntil:0 };
+      enterPlay(false, `Boss • ${cfg.name}`);
+      runLoop();
+    }
+
+    function startAndrius(){
+      lastModePlayed="andrius";
+      resetSim(); mode="andrius";
+      nextWolfMobAt = performance.now() + 1100;
+      andrius = { x:120, y:110, vy:0, ang:0, vang:0, stam:100, hp:100 };
+      enterPlay(true, "Andrius Hunt • GAS + TEMBAK Monster");
+      runLoop();
+    }
+
+    function doWolfShoot(){
+      if (mode !== "andrius" || !andrius) return;
+      wolfShots.push({ x: andrius.x + 62, y: andrius.y - 10, vx: 640, r: 8 });
+    }
+
+    function damagePlayer(raw, now){
+      let dmg = raw;
+      if (now < invulnUntil) return;
+      if (shieldHp > 0){
+        const absorb = Math.min(shieldHp, dmg);
+        shieldHp -= absorb;
+        dmg -= absorb;
+        if (shieldHp <= 0) shieldMax = 0;
+      }
+      if (dmg > 0) player.hp -= dmg;
+    }
+
+    function applyDamageTargets(dmg, now, range = 340, knock = 0, stunMs = 0, slowMs = 0){
+      const mult = (now < buffUntil ? 1.35 : 1) + (now < extraDmgUntil ? 0.35 : 0);
+      const finalDmg = dmg * mult;
+      if (mode === "adv"){
+        enemies.forEach(e=>{
+          if (!e.alive) return;
+          if (Math.abs(e.x - player.x) <= range){
+            e.hp -= finalDmg;
+            if (knock) e.x += (e.x >= player.x ? 1 : -1) * knock;
+            if (stunMs) e.stunUntil = now + stunMs;
+            if (slowMs) e.slowUntil = now + slowMs;
+            if (e.hp <= 0){ e.alive = false; save.points += 35; persist(); }
+          }
+        });
+      } else if (boss){
+        if (Math.abs(boss.x - player.x) <= range + 80){
+          boss.hp = Math.max(0, boss.hp - finalDmg);
+          if (stunMs) boss.stunUntil = now + stunMs;
+          if (slowMs) boss.slowUntil = now + slowMs;
+        }
+      }
+    }
+
+    function exitPlay(target){
+      mode="idle"; cancelAnimationFrame(raf);
+      document.getElementById("endModal").classList.remove("show");
+      go(target);
+    }
+
+    function showEnd(title, desc){
+      mode="idle"; cancelAnimationFrame(raf);
+      document.getElementById("endTitle").textContent = title;
+      document.getElementById("endDesc").textContent = desc;
+      document.getElementById("endModal").classList.add("show");
+      syncUI();
+      requestAnimationFrame(renderBgSilhouettes);
+    }
+
+    function restartCurrent(){
+      document.getElementById("endModal").classList.remove("show");
+      if (lastModePlayed==="adv") startAdv(lastArgPlayed);
+      else if (lastModePlayed==="boss") startBoss(lastArgPlayed);
+      else startAndrius();
+    }
+
+    function closeEndToMenu(){ exitPlay("sMenu"); }
+
+    function teleportBossAway(){
+      if (!boss) return;
+      tpFxTimer = 0.35;
+      const minX = 40, maxX = canvas.width - boss.w - 40;
+      const farLeft = player.x > canvas.width * 0.5;
+      boss.x = farLeft
+        ? Math.max(minX, Math.min(maxX, 70 + Math.random() * 140))
+        : Math.max(minX, Math.min(maxX, canvas.width - 220 + Math.random() * 120));
+    }
+
+    function doMelee(){
+      if (mode!=="adv" && mode!=="boss") return;
+      slashTimer = 0.22;
+      const now = performance.now();
+      applyDamageTargets(20, now, 135, 14, 0, 0);
+      if (mode==="boss" && boss && Math.abs(boss.x-player.x)<170 && Math.random()<0.65) teleportBossAway();
+    }
+
+    function doDodge(){
+      if (mode!=="adv" && mode!=="boss") return;
+      const now = performance.now();
+      if (now < dodgeCdUntil) return;
+      dodgeCdUntil = now + 950;
+      const nearThreat = projs.some(p => Math.hypot(p.x - (player.x + player.w/2), p.y - (player.y + player.h/2)) < 120);
+      if (nearThreat){
+        invulnUntil = now + 750; slowMoUntil = now + 550; dodgeTextTimer = 0.85;
+        player.x = Math.max(25, Math.min(canvas.width - 130, player.x + (boss && boss.x < player.x ? 75 : -55)));
+      } else {
+        invulnUntil = now + 220;
+        player.x = Math.max(25, Math.min(canvas.width - 130, player.x - 45));
+      }
+    }
+
+    function doBurst(){
+      if (mode!=="adv" && mode!=="boss") return;
+      const now = performance.now();
+      if (now < cdUntil) return;
+      const sk = eqSkill();
+      cdUntil = now + sk.cd;
+      const dir = player.face ? -1 : 1;
+      const cx = player.x + player.w/2, cy = player.y + player.h/2;
+
+      switch(sk.kind){
+        case "wind_orb":
+          burstWave = { kind:"wind_orb", x:cx+dir*30, y:cy, vx:dir*360, r:34, life:1.1, color:sk.color, dmg:sk.dmg, hit:false };
+          break;
+        case "meteor":
+          burstWave = { kind:"meteor", x:cx+dir*160, y:-40, tx:cx+dir*160, ty:canvas.height-50, life:0.85, color:sk.color, dmg:sk.dmg, hit:false };
+          break;
+        case "bird":
+          burstWave = { kind:"bird", x:cx, y:cy-12, vx:dir*520, life:1.0, color:sk.color, dmg:sk.dmg, hit:false };
+          break;
+        case "triple_slash":
+          player.x = Math.max(20, Math.min(canvas.width-90, player.x + dir*140));
+          burstWave = { kind:"triple_slash", x:player.x+player.w/2, y:cy, life:0.65, color:sk.color, ticks:3, nextT:0 };
+          applyDamageTargets(sk.dmg*3, now, 220, 28, 0, 0);
+          break;
+        case "heal_spd_stun":
+          player.hp = Math.min(mode==="boss"?120:100, player.hp+35);
+          spdBuffUntil = now + 5500;
+          burstWave = { kind:"heal_spd_stun", x:cx, y:cy, life:0.9, color:sk.color };
+          applyDamageTargets(sk.dmg, now, 320, 0, 2200, 0);
+          break;
+        case "summon_10s":
+          summonUntil = now + 10000; summonColor = sk.color; summonTick = now + 500;
+          burstWave = { kind:"summon_10s", x:cx-dir*55, y:cy, life:0.6, color:sk.color };
+          break;
+        case "buff_all":
+          buffUntil = now + 7000; spdBuffUntil = now + 7000; extraDmgUntil = now + 7000;
+          player.hp = Math.min(mode==="boss"?120:100, player.hp+20);
+          burstWave = { kind:"buff_all", x:cx, y:cy, life:0.8, color:sk.color };
+          break;
+        case "extra_dmg":
+          extraDmgUntil = now + 8000;
+          burstWave = { kind:"extra_dmg", x:cx, y:cy, life:0.6, color:sk.color };
+          applyDamageTargets(sk.dmg, now, 240, 12, 0, 0);
+          break;
+        case "orbit":
+          orbitUntil = now + 8000; orbitColor = sk.color; orbitTick = now + 350;
+          break;
+        case "cc_pull":
+          burstWave = { kind:"cc_pull", x:cx+dir*120, y:cy, life:0.9, color:sk.color };
+          if (mode==="adv") enemies.forEach(e=>{ if(e.alive && Math.abs(e.x-player.x)<360){ e.x = player.x + dir*120; e.hp -= sk.dmg*0.6; if(e.hp<=0){e.alive=false;save.points+=35;persist();} } });
+          else applyDamageTargets(sk.dmg, now, 320, 0, 800, 0);
+          break;
+        case "slow_aoe":
+          burstWave = { kind:"slow_aoe", x:cx+dir*110, y:cy, life:0.8, color:sk.color };
+          applyDamageTargets(sk.dmg, now, 260, 0, 0, 4500);
+          break;
+        case "spd_atk":
+          spdBuffUntil = now + 6500; buffUntil = now + 6500;
+          burstWave = { kind:"spd_atk", x:cx, y:cy, life:0.7, color:sk.color };
+          applyDamageTargets(sk.dmg, now, 180, 0, 0, 0);
+          break;
+        case "heal_10s":
+          healTickUntil = now + 10000; healTickTimer = now + 500;
+          burstWave = { kind:"heal_10s", x:cx, y:cy, life:0.8, color:sk.color };
+          break;
+        case "slow_ring":
+          burstWave = { kind:"slow_ring", x:cx, y:cy, life:0.9, color:sk.color };
+          applyDamageTargets(sk.dmg, now, 240, 0, 0, 5000);
+          break;
+        case "dot_10s":
+          dotZones.push({ x:cx+dir*130, y:canvas.height-50, r:115, until:now+10000, tick:now+450, dmg:sk.dmg, color:sk.color });
+          break;
+        case "shield_2x":
+          shieldMax = (mode==="boss"?120:100)*2; shieldHp = shieldMax;
+          burstWave = { kind:"shield_2x", x:cx, y:cy, life:0.9, color:sk.color };
+          applyDamageTargets(sk.dmg, now, 190, 20, 0, 0);
+          break;
+        case "shield_1x":
+          shieldMax = (mode==="boss"?120:100); shieldHp = shieldMax;
+          burstWave = { kind:"shield_1x", x:cx, y:cy, life:0.9, color:sk.color };
+          applyDamageTargets(sk.dmg, now, 190, 15, 0, 0);
+          break;
+        case "wall":
+          jadeWall = { x:cx+dir*75, y:canvas.height-165, w:26, h:115, until:now+8000, color:sk.color };
+          applyDamageTargets(sk.dmg, now, 170, 18, 0, 0);
+          break;
+      }
+    }
+
+    function spawnRadialBullets(cx, cy, count, speed, color, dmg){
+      for (let i = 0; i < count; i++){
+        const ang = (Math.PI * 2 * i) / count;
+        projs.push({ x:cx, y:cy, vx:Math.cos(ang)*speed, vy:Math.sin(ang)*speed, r:9, dmg, c:color });
+      }
+    }
+
+    function terrainY(wx){
+      return canvas.height-96 - Math.sin(wx*0.0065)*48 - Math.cos(wx*0.013)*18;
+    }
+
+    function runLoop(){
+      cancelAnimationFrame(raf);
+      last = performance.now();
+      const step = (now) => {
+        const rawDt = Math.min(0.05, (now-last)/1000); last=now;
+        const dt = now < slowMoUntil ? rawDt * 0.45 : rawDt;
+        update(dt, now); render(now);
+        if (mode!=="idle") raf = requestAnimationFrame(step);
+      };
+      raf = requestAnimationFrame(step);
+    }
+
+    function updateBurstSystems(dt, now){
+      if (burstWave){
+        burstWave.life -= dt;
+        if (burstWave.kind === "wind_orb"){
+          burstWave.x += burstWave.vx * dt;
+          if (mode === "adv") enemies.forEach(e=>{ if(e.alive && Math.abs(e.x-burstWave.x)<68){ e.x += Math.sign(burstWave.vx)*14; e.hp -= burstWave.dmg*dt*3; if(e.hp<=0){e.alive=false;save.points+=35;persist();} } });
+          else if (boss && Math.abs(boss.x-burstWave.x)<90) boss.hp = Math.max(0, boss.hp - burstWave.dmg*dt*3);
+        } else if (burstWave.kind === "meteor"){
+          burstWave.y = Math.min(burstWave.ty, burstWave.y + 920*dt);
+          if (!burstWave.hit && burstWave.y >= burstWave.ty - 12){
+            burstWave.hit = true;
+            if (mode === "adv") enemies.forEach(e=>{ if(e.alive && Math.abs(e.x-burstWave.x)<150){ e.hp-=burstWave.dmg; if(e.hp<=0){e.alive=false;save.points+=35;persist();} } });
+            else if (boss && Math.abs(boss.x-burstWave.x)<190) boss.hp = Math.max(0, boss.hp-burstWave.dmg);
+          }
+        } else if (burstWave.kind === "bird"){
+          burstWave.x += burstWave.vx * dt;
+          if (!burstWave.hit){
+            if (mode === "adv") enemies.forEach(e=>{ if(e.alive && Math.abs(e.x-burstWave.x)<110){ e.hp-=burstWave.dmg; if(e.hp<=0){e.alive=false;save.points+=35;persist();} } });
+            else if (boss && Math.abs(boss.x-burstWave.x)<130){ boss.hp = Math.max(0, boss.hp-burstWave.dmg); burstWave.hit=true; }
+          }
+        }
+        if (burstWave.life <= 0) burstWave = null;
+      }
+
+      if (now < summonUntil && now >= summonTick){
+        summonTick = now + 750;
+        applyDamageTargets(18, now, 340, 0, 0, 0);
+      }
+      if (now < orbitUntil && now >= orbitTick){
+        orbitTick = now + 420;
+        applyDamageTargets(14, now, 130, 0, 0, 0);
+      }
+      if (now < healTickUntil && now >= healTickTimer){
+        healTickTimer = now + 800;
+        player.hp = Math.min(mode==="boss"?120:100, player.hp+6);
+      }
+      if (jadeWall && now >= jadeWall.until) jadeWall = null;
+      for (let i=dotZones.length-1; i>=0; i--){
+        const dz = dotZones[i];
+        if (now >= dz.until){ dotZones.splice(i,1); continue; }
+        if (now >= dz.tick){
+          dz.tick = now + 650;
+          if (mode === "adv") enemies.forEach(e=>{ if(e.alive && Math.abs(e.x-dz.x)<dz.r){ e.hp-=dz.dmg; if(e.hp<=0){e.alive=false;save.points+=35;persist();} } });
+          else if (boss && Math.abs(boss.x-dz.x)<dz.r+50) boss.hp = Math.max(0, boss.hp-dz.dmg);
+        }
+      }
+    }
+
+    function update(dt, now){
+      const gy = canvas.height - 50;
+      if (mode==="adv"){
+        const st = STAGES[stageIdx];
+        const spd = (now < spdBuffUntil ? 320 : 230);
+        player.vx = (ctrl.right?spd:0) - (ctrl.left?spd:0);
+        if (player.vx < 0) player.face = true; else if (player.vx > 0) player.face = false;
+        if (ctrl.jump && player.grounded){ player.vy=-545; player.grounded=false; }
+        player.vy += 1280*dt;
+
+        const prevX = player.x;
+        player.x = Math.max(0, Math.min(st.len-player.w, player.x+player.vx*dt));
+        walls.forEach(w=>{
+          if (w.type==="wall" && player.y+player.h > w.y+8 && player.y < w.y+w.h){
+            if (prevX+player.w <= w.x+6 && player.x+player.w > w.x) player.x = w.x - player.w;
+            else if (prevX >= w.x+w.w-6 && player.x < w.x+w.w) player.x = w.x + w.w;
+          }
+        });
+
+        const prevY = player.y;
+        player.y += player.vy*dt;
+        player.grounded = false;
+        walls.forEach(w=>{
+          if (player.x+player.w > w.x+4 && player.x < w.x+w.w-4){
+            if (player.vy >= 0 && prevY+player.h <= w.y+12 && player.y+player.h >= w.y){
+              player.y = w.y - player.h; player.vy = 0; player.grounded = true;
+            }
+          }
+        });
+        const overPit = pits.some(p => player.x + player.w*0.7 > p.x && player.x + player.w*0.3 < p.x + p.w);
+        if (!overPit && player.y+player.h>=gy){ player.y=gy-player.h; player.vy=0; player.grounded=true; }
+        if (player.y > canvas.height + 60){ showEnd("GAME OVER", `Lumine jatuh ke jurang di ${st.name}!`); return; }
+
+        spikes.forEach(sp=>{
+          if (player.x+player.w>sp.x+4 && player.x<sp.x+sp.w-4 && player.y+player.h>sp.y+4){
+            damagePlayer(38*dt, now);
+          }
+        });
+
+        camX = Math.max(0, Math.min(st.len-canvas.width, player.x-canvas.width*0.35));
+        coins.forEach(c=>{ if(!c.taken && Math.hypot(player.x+28-c.x,player.y+30-c.y)<38){ c.taken=true; save.points+=15; persist(); } });
+        enemies.forEach(e=>{
+          if(!e.alive) return;
+          if (now < e.stunUntil) return;
+          const mSpd = (e.kind==="ruin"?58:92) * (now < e.slowUntil ? 0.45 : 1);
+          e.x += e.dir * mSpd * dt;
+          if (e.kind==="archer" && now > e.nextShot && Math.abs(e.x-player.x) < 540){
+            e.nextShot = now + 2050;
+            projs.push({ x:e.x, y:e.y+18, vx:-240, vy:-26, r:8, dmg:14, c:"#fb7185" });
+          }
+          if(Math.abs(e.x-player.x)<44 && Math.abs(player.y-e.y)<46){ damagePlayer(28*dt, now); e.dir*=-1; }
+        });
+        for(let i=projs.length-1;i>=0;i--){
+          const p=projs[i]; p.x+=p.vx*dt; p.y+=(p.vy||0)*dt;
+          if (jadeWall && p.x > jadeWall.x && p.x < jadeWall.x+jadeWall.w && p.y > jadeWall.y && p.y < jadeWall.y+jadeWall.h){ projs.splice(i,1); continue; }
+          if(p.x>player.x && p.x<player.x+player.w && p.y>player.y && p.y<player.y+player.h){ damagePlayer(p.dmg, now); projs.splice(i,1); continue; }
+          if(p.x<camX-80 || p.x>camX+canvas.width+80) projs.splice(i,1);
+        }
+        updateBurstSystems(dt, now);
+        if (player.hp<=0){ showEnd("GAME OVER", `Lumine tumbang di ${st.name}.`); return; }
+        if (player.x>=st.len-120){ save.points+=150; persist(); showEnd("STAGE CLEAR!", `${st.name} selesai! Bonus +150 pt.`); return; }
+        syncUI({hp:Math.ceil(player.hp),banner:`${st.name} • CD ${Math.max(0,Math.ceil((cdUntil-now)/1000))}s`});
+      }
+      if (mode==="boss" && boss){
+        const spd = (now < spdBuffUntil ? 310 : 225);
+        player.vx = (ctrl.right?spd:0) - (ctrl.left?spd:0);
+        if (player.vx < 0) player.face = true; else if (player.vx > 0) player.face = false;
+        if (ctrl.jump && player.grounded){ player.vy=-515; player.grounded=false; }
+        player.vy += 1250*dt;
+        player.x = Math.max(20, Math.min(canvas.width-90, player.x+player.vx*dt));
+        player.y += player.vy*dt;
+        if (player.y+player.h>=gy){ player.y=gy-player.h; player.vy=0; player.grounded=true; }
+        if (now >= boss.stunUntil && now>=boss.nextAt){
+          boss.nextAt = now + boss.interval * (now < boss.slowUntil ? 1.5 : 1);
+          const pattern = Math.floor(Math.random()*4);
+          const cx = boss.x + boss.w/2, cy = boss.y + boss.h/2;
+          const spdProj = boss.id==="jackowie" ? 350 : 280;
+          if (pattern===0) spawnRadialBullets(cx, cy, boss.id==="jackowie"?12:8, spdProj*0.72, boss.accent, boss.id==="jackowie"?20:15);
+          else if (pattern===1){
+            const dir = player.x < boss.x ? -1 : 1;
+            projs.push({ x:cx, y:boss.y+22, vx:dir*spdProj*1.15, vy:-25, r:10, dmg:18, c:boss.accent });
+            projs.push({ x:cx, y:boss.y+68, vx:dir*spdProj*1.25, vy:20, r:10, dmg:18, c:boss.accent });
+          } else if (pattern===2){
+            const ang = Math.atan2((player.y+player.h/2)-cy, (player.x+player.w/2)-cx);
+            for (let k=-1;k<=1;k++) projs.push({ x:cx, y:cy, vx:Math.cos(ang+k*0.22)*spdProj*1.2, vy:Math.sin(ang+k*0.22)*spdProj*1.2, r:11, dmg:22, c:"#ff5252" });
+          } else {
+            teleportBossAway();
+            spawnRadialBullets(boss.x+boss.w/2, boss.y+boss.h/2, 6, spdProj*0.65, "#ffd54f", 16);
+          }
+        }
+        for(let i=projs.length-1;i>=0;i--){
+          const p=projs[i]; p.x+=p.vx*dt; p.y+=(p.vy||0)*dt;
+          if (jadeWall && p.x > jadeWall.x && p.x < jadeWall.x+jadeWall.w && p.y > jadeWall.y && p.y < jadeWall.y+jadeWall.h){ projs.splice(i,1); continue; }
+          if(p.x>player.x && p.x<player.x+player.w && p.y>player.y && p.y<player.y+player.h){ damagePlayer(p.dmg, now); projs.splice(i,1); continue; }
+          if(p.x<-50 || p.x>canvas.width+50 || p.y<-50 || p.y>canvas.height+50) projs.splice(i,1);
+        }
+        updateBurstSystems(dt, now);
+        if (boss.hp<=0){
+          save.streak+=1; save.points+=boss.reward;
+          let msg = `${boss.name} kalah! +${boss.reward} pt (Streak ${save.streak}/5).`;
+          if (save.streak>=5 && !save.jackUnlocked){ save.jackUnlocked=true; msg="SECRET BOSS JACK-OWIE TERBUKA!"; }
+          persist(); showEnd("BOSS VICTORY!", msg); return;
+        }
+        if (player.hp<=0){ save.streak=0; persist(); showEnd("GAME OVER", `Kalah vs ${boss.name}. Win streak direset ke 0.`); return; }
+        const dodgeCd = Math.max(0, (dodgeCdUntil-now)/1000).toFixed(1);
+        syncUI({hp:Math.ceil(player.hp),banner:`Boss ${Math.ceil(boss.hp)} • Dodge ${dodgeCd}s • CD ${Math.max(0,Math.ceil((cdUntil-now)/1000))}s`});
+      }
+      if (mode==="andrius" && andrius){
+        andrius.x += (ctrl.gas?230:120)*dt;
+        if (ctrl.gas){ andrius.stam=Math.max(0,andrius.stam-10*dt); andrius.vang-=3.2*dt; }
+        else { andrius.stam=Math.min(100,andrius.stam+9*dt); }
+        if (ctrl.brake) andrius.vang+=3.8*dt;
+        andrius.vy+=720*dt; andrius.y+=andrius.vy*dt; andrius.ang+=andrius.vang*dt; andrius.vang*=.96;
+
+        const h = terrainY(andrius.x);
+        if (andrius.y+28>=h){
+          andrius.y=h-28; andrius.vy=ctrl.gas?-90:0; andrius.ang*=.72; andrius.vang*=.5;
+        }
+
+        if (now > nextWolfMobAt){
+          nextWolfMobAt = now + 1350;
+          const kinds = ["slime", "archer", "ruin"];
+          const kind = kinds[Math.floor(Math.random()*kinds.length)];
+          const mx = andrius.x + canvas.width + 60;
+          const my = terrainY(mx) - 48;
+          const maxHp = kind==="ruin" ? 3 : 2;
+          wolfMobs.push({ x:mx, y:my, w:54, h:48, hp:maxHp, maxHp, kind });
+        }
+
+        for (let i=wolfShots.length-1;i>=0;i--){
+          const s=wolfShots[i]; s.x += s.vx*dt;
+          let hit = false;
+          for (let j=wolfMobs.length-1;j>=0;j--){
+            const m=wolfMobs[j];
+            if (s.x > m.x && s.x < m.x+m.w && s.y > m.y-16 && s.y < m.y+m.h){
+              m.hp -= 1; hit = true;
+              if (m.hp <= 0){ wolfMobs.splice(j,1); save.points += 20; persist(); }
+              break;
+            }
+          }
+          if (hit || s.x > andrius.x + canvas.width + 120) wolfShots.splice(i,1);
+        }
+
+        for (let j=wolfMobs.length-1;j>=0;j--){
+          const m=wolfMobs[j];
+          m.y = terrainY(m.x) - 48;
+          if (Math.hypot((m.x+27) - andrius.x, (m.y+24) - andrius.y) < 48){
+            andrius.hp -= 25; wolfMobs.splice(j,1);
+          } else if (m.x < andrius.x - 260) {
+            wolfMobs.splice(j,1);
+          }
+        }
+
+        const d = Math.floor(andrius.x/25);
+        if (d>distRun){ save.points+=(d-distRun)*2; distRun=d; persist(); }
+        if (Math.abs(andrius.ang)>1.55 || andrius.stam<=0 || andrius.hp<=0){
+          showEnd("GAME OVER", `Andrius tumbang di ${distRun}m.`); return;
+        }
+        syncUI({hp:Math.ceil(andrius.hp),banner:`Stamina ${Math.ceil(andrius.stam)}% • ${distRun}m`});
+      }
+      if (slashTimer>0) slashTimer = Math.max(0, slashTimer-dt);
+      if (dodgeTextTimer>0) dodgeTextTimer = Math.max(0, dodgeTextTimer-dt);
+      if (tpFxTimer>0) tpFxTimer = Math.max(0, tpFxTimer-dt);
+    }
+
+    function drawTag(cx, y, txt, hp, max, col){
+      ctx.font = "700 10px system-ui"; ctx.textAlign = "center";
+      ctx.fillStyle = "rgba(9,13,22,0.82)"; ctx.fillRect(cx-38, y-18, 76, 16);
+      ctx.fillStyle = "#fff"; ctx.fillText(txt, cx, y-7);
+      if (max > 0){
+        ctx.fillStyle = "rgba(255,255,255,0.22)"; ctx.fillRect(cx-32, y-3, 64, 4);
+        ctx.fillStyle = col; ctx.fillRect(cx-32, y-3, 64*Math.max(0,Math.min(1,hp/max)), 4);
+      }
+      ctx.textAlign = "left";
+    }
+
+    function drawAdvBackground(st, w, h){
+      const grad = ctx.createLinearGradient(0, 0, 0, h);
+      grad.addColorStop(0, st.sky1); grad.addColorStop(1, st.sky2);
+      ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(255,255,255,0.28)";
+      for (let i = 0; i < 8; i++) {
+        const cx = ((i * 260 - camX * 0.15) % (w + 260) + (w + 260)) % (w + 260) - 120;
+        ctx.beginPath(); ctx.ellipse(cx, 65 + (i % 3) * 28, 54, 18, 0, 0, Math.PI * 2); ctx.fill();
+      }
+      ctx.fillStyle = st.hill;
+      for (let i = -1; i < 8; i++) {
+        const bx = i * 240 - (camX * 0.35) % 240;
+        ctx.beginPath(); ctx.moveTo(bx, h - 50); ctx.lineTo(bx + 120, h - 172); ctx.lineTo(bx + 240, h - 50); ctx.closePath(); ctx.fill();
+      }
+    }
+
+    function drawBurstFx(w, h, now){
+      const cx = player.x + player.w/2, cy = player.y + player.h/2;
+      dotZones.forEach(dz=>{
+        ctx.fillStyle = dz.color + "33"; ctx.strokeStyle = dz.color; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.arc(dz.x, dz.y, dz.r, Math.PI, 0); ctx.fill(); ctx.stroke();
+      });
+      if (jadeWall){
+        ctx.fillStyle = "rgba(242,201,76,0.55)"; ctx.strokeStyle = "#fff6cf"; ctx.lineWidth = 3;
+        ctx.fillRect(jadeWall.x, jadeWall.y, jadeWall.w, jadeWall.h); ctx.strokeRect(jadeWall.x, jadeWall.y, jadeWall.w, jadeWall.h);
+      }
+      if (now < summonUntil){
+        const sx = cx - (player.face ? -62 : 62), sy = cy - 18 + Math.sin(now*0.008)*6;
+        ctx.fillStyle = summonColor; ctx.beginPath(); ctx.arc(sx, sy, 16, 0, Math.PI*2); ctx.fill();
+      }
+      if (now < orbitUntil){
+        for (let i=0;i<3;i++){
+          const a = now*0.007 + i*(Math.PI*2/3);
+          ctx.fillStyle = orbitColor; ctx.beginPath(); ctx.arc(cx+Math.cos(a)*56, cy+Math.sin(a)*34, 9, 0, Math.PI*2); ctx.fill();
+        }
+      }
+      if (!burstWave) return;
+      ctx.save();
+      if (burstWave.kind === "wind_orb"){
+        ctx.strokeStyle = burstWave.color; ctx.lineWidth = 4;
+        ctx.beginPath(); ctx.arc(burstWave.x, burstWave.y, burstWave.r, 0, Math.PI*2); ctx.stroke();
+        for(let i=0;i<8;i++){ const a = now*0.02+i; ctx.fillRect(burstWave.x+Math.cos(a)*44, burstWave.y+Math.sin(a)*28, 4, 4); }
+      } else if (burstWave.kind === "meteor"){
+        ctx.fillStyle = "#e8b94d"; ctx.beginPath(); ctx.arc(burstWave.x, burstWave.y, 44, 0, Math.PI*2); ctx.fill();
+        if (burstWave.hit){ ctx.strokeStyle="#fde047"; ctx.lineWidth=6; ctx.beginPath(); ctx.arc(burstWave.x, burstWave.ty, 135, Math.PI, 0); ctx.stroke(); }
+      } else if (burstWave.kind === "bird"){
+        const d = Math.sign(burstWave.vx) || 1;
+        ctx.fillStyle = burstWave.color;
+        ctx.beginPath(); ctx.moveTo(burstWave.x+d*46, burstWave.y); ctx.lineTo(burstWave.x-d*30, burstWave.y-34); ctx.lineTo(burstWave.x-d*30, burstWave.y+34); ctx.closePath(); ctx.fill();
+      } else if (burstWave.kind === "triple_slash"){
+        ctx.strokeStyle = burstWave.color; ctx.lineWidth = 7;
+        for(let i=0;i<3;i++){ ctx.beginPath(); ctx.moveTo(cx-70+i*45, cy-45+i*22); ctx.lineTo(cx+75+i*45, cy+45-i*22); ctx.stroke(); }
+      } else {
+        ctx.strokeStyle = burstWave.color; ctx.lineWidth = 5;
+        ctx.beginPath(); ctx.arc(burstWave.x, burstWave.y, 75, 0, Math.PI*2); ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function drawLumine(x, y, w, h, now){
+      const bob = (ctrl.left || ctrl.right) ? Math.sin(now*0.02)*3 : 0;
+      drawSprite(SPRITES.lumine, x, y + bob, 4.4, Boolean(player && player.face), false);
+      if (slashTimer > 0){
+        ctx.strokeStyle = "#8ce8ff"; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.arc(x+w, y+h*0.5, 48, -0.9, 0.9); ctx.stroke();
+      }
+      if (now < invulnUntil){ ctx.strokeStyle="#7be0a6"; ctx.lineWidth=3; ctx.strokeRect(x-3, y-3, w+6, h+6); }
+      if (shieldHp > 0){ ctx.strokeStyle="#38bdf8"; ctx.lineWidth=4; ctx.strokeRect(x-6, y-6, w+12, h+12); }
+      if (now < buffUntil){ ctx.strokeStyle="#facc15"; ctx.lineWidth=2.5; ctx.strokeRect(x-9, y-9, w+18, h+18); }
+      if (dodgeTextTimer > 0){ ctx.fillStyle="#7be0a6"; ctx.font="800 12px system-ui"; ctx.fillText("PERFECT DODGE!", x-16, y-22); }
+      if (mode !== "andrius") drawTag(x+w/2, y, "LUMINE", player.hp, mode==="boss"?120:100, "#7be07b");
+    }
+
+    function drawBossSprite(b, now){
+      const sil = b.id==="jackowie" && !jackOpen();
+      const bob = Math.sin(now*0.006)*4;
+      const grid = SPRITES[b.id] || SPRITES.jackowie;
+      drawSprite(grid, b.x, b.y + bob, 5.4, true, sil);
+      const label = sil ? "??? (SILUET)" : b.name.toUpperCase();
+      drawTag(b.x+b.w/2, b.y+bob, label, b.hp, BOSSES[b.id].hp, b.accent);
+      if (tpFxTimer > 0){ ctx.strokeStyle="#e59cff"; ctx.lineWidth=3; ctx.strokeRect(b.x-5, b.y+bob-5, b.w+10, b.h+10); }
+    }
+
+    function render(now){
+      const w=canvas.width, h=canvas.height;
+      ctx.clearRect(0,0,w,h);
+      if (mode==="adv"){
+        const st=STAGES[stageIdx], gy=h-50;
+        drawAdvBackground(st, w, h);
+
+        ctx.save(); ctx.translate(-camX,0);
+        // Lantai hijau nyambung penuh (tidak bolong di bawah tombol)
+        ctx.fillStyle = st.ground;
+        ctx.fillRect(0, gy, st.len, 50);
+        pits.forEach(p=>{ ctx.fillStyle="#090d16"; ctx.fillRect(p.x, gy, p.w, 60); });
+        ctx.fillStyle="#f3d27a"; ctx.fillRect(st.len-120, gy-110, 12, 110);
+        ctx.fillStyle="#e05252"; ctx.fillRect(st.len-108, gy-110, 44, 28);
+        walls.forEach(wl=>{
+          ctx.fillStyle = wl.type==="wall" ? st.wall : "#d4a373";
+          ctx.strokeStyle = "#1d1824"; ctx.lineWidth = 2;
+          ctx.fillRect(wl.x, wl.y, wl.w, wl.h); ctx.strokeRect(wl.x, wl.y, wl.w, wl.h);
+        });
+        spikes.forEach(sp=>{
+          ctx.fillStyle="#f43f5e";
+          for (let sx=sp.x; sx<sp.x+sp.w; sx+=14){
+            ctx.beginPath(); ctx.moveTo(sx, sp.y+sp.h); ctx.lineTo(sx+7, sp.y); ctx.lineTo(sx+14, sp.y+sp.h); ctx.closePath(); ctx.fill();
+          }
+        });
+        coins.forEach(c=>{ if(!c.taken){ ctx.fillStyle="#ffd54f"; ctx.fillRect(c.x-8,c.y-8,16,16); ctx.fillStyle="#fff8dc"; ctx.fillRect(c.x-4,c.y-4,8,8); } });
+        enemies.forEach(e=>{
+          if(!e.alive) return;
+          drawSprite(SPRITES[e.kind] || SPRITES.slime, e.x, e.y, 4.2, e.dir>0, false);
+          drawTag(e.x+e.w/2, e.y, e.kind.toUpperCase(), e.hp, e.maxHp, "#fb7185");
+        });
+        projs.forEach(p=>{ ctx.fillStyle=p.c; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); });
+        drawLumine(player.x,player.y,player.w,player.h,now);
+        drawBurstFx(w, h, now);
+        ctx.restore();
+      }
+      if (mode==="boss" && boss){
+        ctx.fillStyle=boss.id==="jackowie"?"#1d120f":"#1a2238"; ctx.fillRect(0,0,w,h);
+        ctx.fillStyle="#343e59"; ctx.fillRect(0,h-50,w,50);
+        drawBossSprite(boss,now);
+        projs.forEach(p=>{ ctx.fillStyle=p.c; ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,Math.PI*2); ctx.fill(); });
+        drawLumine(player.x,player.y,player.w,player.h,now);
+        drawBurstFx(w, h, now);
+      }
+      if (mode==="andrius" && andrius){
+        const grad = ctx.createLinearGradient(0, 0, 0, h);
+        grad.addColorStop(0, "#1e3a5f"); grad.addColorStop(1, "#8ecae6");
+        ctx.fillStyle = grad; ctx.fillRect(0, 0, w, h);
+        const cx = andrius.x-150;
+        ctx.beginPath(); ctx.moveTo(0,h);
+        for(let sx=0;sx<=w;sx+=12){ ctx.lineTo(sx, terrainY(cx+sx)); }
+        ctx.lineTo(w,h); ctx.closePath(); ctx.fillStyle="#e2e8f0"; ctx.fill();
+
+        wolfMobs.forEach(m=>{
+          drawSprite(SPRITES[m.kind] || SPRITES.slime, m.x-cx, m.y, 4.2, false, false);
+          drawTag(m.x-cx+m.w/2, m.y, m.kind.toUpperCase(), m.hp, m.maxHp, "#fb7185");
+        });
+        wolfShots.forEach(s=>{
+          ctx.fillStyle="#38bdf8"; ctx.beginPath(); ctx.arc(s.x-cx, s.y, s.r, 0, Math.PI*2); ctx.fill();
+          ctx.fillStyle="#e0f2fe"; ctx.beginPath(); ctx.arc(s.x-cx-4, s.y, s.r*0.5, 0, Math.PI*2); ctx.fill();
+        });
+        drawAndriusWolf(andrius.x-cx, andrius.y, andrius.ang, now);
+        drawTag(andrius.x-cx, andrius.y-88, "ANDRIUS", andrius.hp, 100, "#7cc6fe");
+      }
+    }
+
+    const analog=document.getElementById("analog"), knob=document.getElementById("knob");
+    function moveKnob(e){
+      const r=analog.getBoundingClientRect();
+      const isRotated = window.matchMedia("(orientation: portrait)").matches;
+      let dx=e.clientX-(r.left+r.width/2), dy=e.clientY-(r.top+r.height/2);
+      let gx = isRotated ? dy : dx, gy = isRotated ? -dx : dy;
+      const d=Math.hypot(gx,gy), m=38; if(d>m){gx=gx/d*m; gy=gy/d*m;}
+      knob.style.transform=`translate(${gx}px,${gy}px)`;
+      ctrl.left=gx<-10; ctrl.right=gx>10;
+    }
+    analog.addEventListener("pointerdown",e=>{e.preventDefault();analog.setPointerCapture(e.pointerId);moveKnob(e);});
+    analog.addEventListener("pointermove",e=>{if(analog.hasPointerCapture(e.pointerId))moveKnob(e);});
+    analog.addEventListener("pointerup",()=>{knob.style.transform="translate(0,0)";ctrl.left=ctrl.right=false;});
+    analog.addEventListener("pointercancel",()=>{knob.style.transform="translate(0,0)";ctrl.left=ctrl.right=false;});
+
+    function bindHold(id,k){
+      const el=document.getElementById(id);
+      const on=e=>{e.preventDefault();ctrl[k]=true;};
+      const off=e=>{e.preventDefault();ctrl[k]=false;};
+      el.addEventListener("pointerdown",on); el.addEventListener("pointerup",off);
+      el.addEventListener("pointerleave",off); el.addEventListener("pointercancel",off);
+    }
+    bindHold("btnJump","jump"); bindHold("btnGas","gas"); bindHold("btnBrake","brake");
+    document.getElementById("btnWolfShoot").addEventListener("pointerdown", e => { e.preventDefault(); doWolfShoot(); });
+    document.getElementById("btnDodge").onclick=doDodge;
+    document.getElementById("btnAtk").onclick=doMelee;
+    document.getElementById("btnBurst").onclick=doBurst;
+
+    function runGacha(n){
+      if (isSpinning) return;
+      const res=pullGacha(n);
+      const out=document.getElementById("gOut");
+      if(!res.ok){ out.textContent=res.msg; return; }
+      isSpinning = true;
+      const reels = [document.getElementById("reel0"), document.getElementById("reel1"), document.getElementById("reel2")];
+      const icons = ["5★", "4★", "3★", "✦", "⚔", "🔥", "❄"];
+      reels.forEach(r => r.classList.add("spin"));
+      out.textContent = "Memutar gacha...";
+      const ticker = setInterval(() => { reels.forEach(r => { r.textContent = icons[Math.floor(Math.random()*icons.length)]; }); }, 90);
+      const best = res.out[0];
+      setTimeout(() => { reels[0].classList.remove("spin"); reels[0].textContent = res.out[0].r + "★"; }, 650);
+      setTimeout(() => { reels[1].classList.remove("spin"); reels[1].textContent = (res.out[1] || best).r + "★"; }, 1100);
+      setTimeout(() => {
+        clearInterval(ticker);
+        reels[2].classList.remove("spin");
+        reels[2].textContent = (res.out[2] || best).r + "★";
+        out.innerHTML = res.out.map(x=>`<span class="r${x.r}">${x.label}${x.isNew?" [BARU]":""}</span>`).join(" • ");
+        syncUI(); isSpinning = false;
+      }, 1550);
+    }
+
+    function openSkills(){
+      const g=document.getElementById("skGrid"); g.innerHTML="";
+      SKILLS.forEach(s=>{
+        const ok=save.unlocked.includes(s.id), eq=save.equipped===s.id;
+        const d=document.createElement("div");
+        d.className=`sk ${eq?"eq":""} ${!ok?"lock":""}`;
+        d.innerHTML=`<div class="r${s.r}">${s.name} ${s.r}★</div><div>${s.skill}</div><small>${ok?(eq?"Dipakai":"Pasang"):"Terkunci"}</small>`;
+        if(ok) d.onclick=()=>{save.equipped=s.id;persist();openSkills();syncUI();};
+        g.appendChild(d);
+      });
+      go("sSkills");
+    }
+
+    function resetSave(){ localStorage.removeItem(SAVE_KEY); save=loadSave(); syncUI(); document.getElementById("mMsg").textContent="Save direset."; }
+    syncUI();
+  </script>
+</body>
+</html>
